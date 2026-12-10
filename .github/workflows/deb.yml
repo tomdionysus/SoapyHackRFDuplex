@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# The Debian packages of one released version for amd64, built from its tag
+# in Debian trixie and kept as the run's artifact. Started by hand, for a
+# version the apt repository lacks on amd64; it publishes nothing, which is
+# the Release workflow's work. The build script is this workflow's own
+# revision, so an older tag is built the same way.
+name: Debian packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "The version tag to build, such as 0.2.0"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: package amd64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    container:
+      image: debian:trixie@sha256:9c6e381421d0f48d1b8133e573f33c185ee16cbf505eda9c4a8a4791b25ea8a6
+    steps:
+      - name: The scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          path: ci
+          persist-credentials: false
+
+      - name: The tagged source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: refs/tags/${{ inputs.version }}
+          path: src
+          persist-credentials: false
+
+      # 0.2.0's debian/control does not name it, and stops at configuration
+      # without it; 0.2.1 added it.
+      - name: Install libusb's headers
+        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends libusb-1.0-0-dev
+
+      - name: Build the packages
+        run: cd src && ../ci/tools/deb-build.sh ../out
+
+      - name: Install the packages and load the module
+        run: ci/tools/deb-install-check.sh out
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: debs-amd64
+          path: out/*
+          if-no-files-found: error
+          retention-days: 7
