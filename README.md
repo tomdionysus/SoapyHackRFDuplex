@@ -70,6 +70,12 @@ Other systems, and the build options: [docs/building.md](docs/building.md).
 All documentation: [docs/index.md](docs/index.md). What works and what
 is untested: [docs/status.md](docs/status.md).
 
+## Project map
+
+[`LLMS.yaml`](LLMS.yaml) describes this project for people and for AI
+agents: what it is, how to integrate with it, the standards it follows
+and where the documentation is.
+
 ## Roadmap
 
 Through 2027, fixes come as 0.2.x releases, and 1.0.0, with the SoapySDR

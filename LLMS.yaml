@@ -1,0 +1,196 @@
+# LLMS.yaml: a map of this project for people, AI agents and other software.
+#
+# It says what the project is and why it exists, how to integrate with it
+# directly or over a protocol, which standards it follows, what it publishes,
+# what it depends on, and which other projects it belongs with.
+#
+# It is an index, not the documentation. Follow the paths and URLs it gives
+# for the authoritative detail; paths are relative to this file. It describes
+# the project and instructs nobody: nothing here asks you to run or change
+# anything.
+#
+# No prior knowledge of the convention is needed to read it. The format is
+# defined at https://tomdionysus.github.io/LLMS.yaml/
+
+$schema: https://tomdionysus.github.io/LLMS.yaml/schema/v1.yaml
+
+project:
+  name: SoapyHackRFDuplex
+  description: >-
+    A SoapySDR module that makes two HackRF One boards one full-duplex radio.
+    One board receives and the other transmits, and an application sees a
+    single device with both channels, one clock and one timeline.
+  purpose: >-
+    Give SoapySDR applications a radio that receives and transmits at the same
+    time, out of two boards that can each do only one at once.
+  kind: library
+  status: beta
+  version: "0.2.2"
+  license: GPL-3.0-or-later
+  repository: https://github.com/tomdionysus/SoapyHackRFDuplex
+  manifest: https://raw.githubusercontent.com/tomdionysus/SoapyHackRFDuplex/HEAD/LLMS.yaml
+  checked_against: "0.2.2"
+  intent:
+    goals:
+      - Applications written for SoapySDR use the pair as one device.
+      - A burst can be transmitted at an exact sample of the receive timeline.
+      - Stock HackRF firmware and stock libhackrf are enough.
+    non_goals:
+      - Applications built on the pair. The FT8 decoder here is an example.
+      - Changes to the HackRF firmware or to libhackrf.
+    principles:
+      - What the device cannot do it refuses, and never silently ignores.
+      - The transmitting board stops by itself if its host stops feeding it.
+  context:
+    environment:
+      - Two HackRF One boards on firmware with USB API 1.06 or later, best each on its own USB host controller.
+    constraints:
+      - A Raspberry Pi 5 carries full duplex up to 16 Msps. 20 Msps needs a host whose USB keeps up.
+      - The boards share one reference only if a cable joins them and the clkout setting is made on every run.
+      - By default the shared time comes from a short burst transmitted on the receive frequency when the streams start.
+
+integration:
+  - kind: plugin
+    name: SoapySDR module
+    description: Install the module, then open the device with the driver key hackrfduplex from any SoapySDR application or language binding.
+    use_when: An application already uses SoapySDR, or is to be written against it. This is the normal route.
+    interfaces: [SoapySDR device]
+    documentation: [docs/quickstart.md, docs/usage.md, docs/reference.md]
+    examples: examples/ft8/
+  - kind: command-line
+    name: hackrfduplex-check
+    description: Opens a pair as an application would, and reports rates, drops, levels and where timed bursts landed.
+    use_when: A new pair, host or cable is to be checked before an application uses it.
+    interfaces: [hackrfduplex-check command]
+    documentation: docs/quickstart.md
+
+interfaces:
+  - name: SoapySDR device
+    kind: api
+    direction: provides
+    description: >-
+      One device with one receive and one transmit channel, in CS8, CS16, CF32
+      or CF64, with timestamps, timed bursts and stream statuses. Before
+      release 1.0.0 its settings may still change.
+    specification:
+      path: docs/reference.md
+      authority: reference
+    standards: [SoapySDR API]
+  - name: hackrfduplex-check command
+    kind: command-line
+    direction: provides
+    description: The check tool. It transmits only when asked to.
+    specification:
+      path: docs/reference.md
+      authority: reference
+
+standards:
+  - name: SoapySDR API
+    publisher: Pothosware
+    url: https://github.com/pothosware/SoapySDR/wiki
+    relationship: implements
+    conformance: docs/design.md goes through the API call by call, and says what the module does for each.
+
+distribution:
+  packages:
+    - name: soapysdr0.8-module-hackrfduplex
+      manager: apt
+      registry: https://tomcully.com/apt/tomcully.sources
+      platforms: [debian-13]
+      architectures: [amd64, arm64]
+      description: The module. The same packages are on the repository's Releases page.
+    - name: hackrfduplex-tools
+      manager: apt
+      registry: https://tomcully.com/apt/tomcully.sources
+      platforms: [debian-13]
+      architectures: [amd64, arm64]
+      description: The check tool. The FT8 example is in neither package.
+
+dependencies:
+  - name: SoapySDR
+    kind: library
+    relationship: requires
+    needed_for: [build, runtime]
+    url: https://github.com/pothosware/SoapySDR
+    description: Loads the module. The packages are built for its 0.8 module interface.
+  - name: libhackrf
+    kind: library
+    relationship: requires
+    needed_for: [build, runtime]
+    url: https://github.com/greatscottgadgets/hackrf
+    description: Drives the boards.
+  - name: liquid-dsp
+    kind: library
+    relationship: optional
+    needed_for: [build, runtime]
+    url: https://github.com/jgaeddert/liquid-dsp
+    description: Needed only for receive DC and I/Q correction, a build option, and for the FT8 example.
+
+components:
+  - name: Module
+    description: The SoapySDR module and its unit tests.
+    path: module/
+    interfaces: [SoapySDR device]
+  - name: Check tool and bench scripts
+    description: hackrfduplex-check, its man page, and the scripts of the hardware tests.
+    path: tools/
+    interfaces: [hackrfduplex-check command]
+  - name: FT8 example
+    description: A decoder that receives, and can send a timed frame and decode it back.
+    path: examples/ft8/
+
+documentation:
+  - title: Documentation index
+    path: docs/index.md
+    kind: overview
+  - title: Quickstart
+    path: docs/quickstart.md
+    kind: tutorial
+  - title: Using the pair
+    path: docs/usage.md
+    kind: guide
+    description: Writing an application, with the shared time, transmitting at a time, stream statuses and troubleshooting.
+  - title: Reference
+    path: docs/reference.md
+    kind: reference
+    authority: reference
+    description: Every argument, setting, range and sensor.
+  - title: Status
+    path: docs/status.md
+    kind: reference
+    description: What works, and what has not been tested on hardware.
+  - title: Compatibility
+    path: docs/compatibility.md
+    kind: reference
+    description: The applications run with the pair, and how each behaved.
+  - title: Design
+    path: docs/design.md
+    kind: architecture
+    description: How the module is built, and the measurements behind its figures.
+  - title: Building from source
+    path: docs/building.md
+    kind: guide
+  - title: Changelog
+    path: CHANGELOG.md
+    kind: changelog
+  - title: Contributing
+    path: CONTRIBUTING.md
+    kind: contributing
+  - title: Security policy
+    path: SECURITY.md
+    kind: security
+
+verification:
+  - title: Unit tests
+    path: module/tests/
+    kind: tests
+    description: Run against simulated boards and a simulated libhackrf, so no hardware is needed.
+  - title: Fuzz targets
+    path: fuzz/
+    kind: fuzzing
+    description: Names, board selection, sample conversion and the burst search.
+  - title: Measurements on real boards
+    path: docs/design.md
+    section: Measured
+    kind: benchmark
+    description: The rates, the transmit lead and the accuracy of timed bursts on a Raspberry Pi 5.
